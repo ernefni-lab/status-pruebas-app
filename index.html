@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0070c0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Status Pruebas · Mapa L1–L4 &amp; HxH</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-row">
+      <div>
+        <h1>Status Pruebas</h1>
+        <p class="subtitle" id="header-meta">Turno T2 · L1–L4</p>
+      </div>
+      <div class="header-actions">
+        <label class="shift-select-wrap" aria-label="Seleccionar turno">
+          <select id="shift-select" aria-label="Turno">
+            <option value="T1">T1 (7a–2p)</option>
+            <option value="T2" selected>T2 (3p–10p)</option>
+            <option value="T3">T3 (11p–6a)</option>
+          </select>
+        </label>
+        <button type="button" class="btn-icon" id="btn-reset-menu" aria-label="Reiniciar turno o cargar ejemplo" title="Opciones de turno">⚙️</button>
+      </div>
+    </div>
+
+    <div class="tabs-bar" role="tablist" aria-label="Secciones de la aplicación">
+      <button type="button" role="tab" id="tab-pegar" aria-selected="true" data-panel="panel-pegar">1. Pegar</button>
+      <button type="button" role="tab" id="tab-mapa" aria-selected="false" data-panel="panel-mapa">2. Mapa L1–L4</button>
+      <button type="button" role="tab" id="tab-hxh" aria-selected="false" data-panel="panel-hxh">3. HxH</button>
+      <button type="button" role="tab" id="tab-exportar" aria-selected="false" data-panel="panel-exportar">4. Imágenes</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- PANEL 1: PEGAR MENSAJE WHATSAPP -->
+    <section id="panel-pegar" role="tabpanel" aria-labelledby="tab-pegar">
+      <div class="panel-body">
+        <div class="card">
+          <div class="card-head">
+            <h2>Pega tu status de WhatsApp</h2>
+            <div class="chip-row">
+              <button type="button" class="btn-chip" id="btn-paste-clipboard">📋 Pegar</button>
+              <button type="button" class="btn-chip" id="btn-load-sample">Ejemplo</button>
+              <button type="button" class="btn-chip" id="btn-clear-input">Limpiar</button>
+            </div>
+          </div>
+
+          <textarea
+            id="wa-input"
+            rows="11"
+            spellcheck="false"
+            placeholder="Pega aquí tu mensaje de WhatsApp, por ejemplo:&#10;Próximas salidas&#10;L1&#10;GFLFLG260000101 falla Rx&#10;GFLFLG260000102 1:30&#10;L2&#10;SZFFLG260000201 Falla&#10;GFLFLG260000103 1:50&#10;...&#10;(Opcional: puedes poner E1, E2... antes del serial para fijar estación)"
+          ></textarea>
+
+          <div class="options-row">
+            <label class="toggle-label">
+              <input type="checkbox" id="opt-keep-pinned" checked>
+              <span>Conservar fijas (Pilot / Golden)</span>
+            </label>
+            <label class="toggle-label">
+              <input type="checkbox" id="opt-pwtest-running" checked>
+              <span>PWTEST = En pruebas</span>
+            </label>
+          </div>
+
+          <div class="action-stack">
+            <button type="button" class="btn-primary" id="btn-parse-go">⚡ Procesar y generar imágenes</button>
+            <button type="button" class="btn-secondary" id="btn-parse-only">Solo actualizar Mapa y Resumen</button>
+          </div>
+
+          <div id="parse-feedback" class="feedback-box" hidden></div>
+          <div id="delta-banner" class="delta-box" hidden></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Resumen por Línea &amp; HCR</h2>
+            <span class="badge" id="total-units-badge">0 unidades</span>
+          </div>
+          <p class="helper-text">
+            Los modelos de L2, L3 y L4 se detectan automáticamente según los seriales pegados. Puedes ajustar cualquier campo manualmente.
+          </p>
+
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Resumen por línea">
+            <table class="data-table" id="summary-table">
+              <thead>
+                <tr>
+                  <th>Línea</th>
+                  <th>Modelo</th>
+                  <th>Pruebas</th>
+                  <th>Por con.</th>
+                  <th>Fallas</th>
+                  <th>Desc.</th>
+                  <th>Observaciones</th>
+                </tr>
+              </thead>
+              <tbody id="summary-tbody"></tbody>
+              <tfoot id="summary-tfoot"></tfoot>
+            </table>
+          </div>
+
+          <div class="hcr-grid">
+            <div class="hcr-field">
+              <label for="hcr-asistencia">HCR Asistencia</label>
+              <input type="number" id="hcr-asistencia" min="0" inputmode="numeric" value="10">
+            </div>
+            <div class="hcr-field">
+              <label for="hcr-retraso">Retraso</label>
+              <input type="number" id="hcr-retraso" min="0" inputmode="numeric" value="0">
+            </div>
+            <div class="hcr-field">
+              <label for="hcr-falta">Falta</label>
+              <input type="number" id="hcr-falta" min="0" inputmode="numeric" value="0">
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 2: MAPA DE ESTACIONES L1-L4 -->
+    <section id="panel-mapa" role="tabpanel" aria-labelledby="tab-mapa" hidden>
+      <div class="panel-body">
+        <div class="card">
+          <div class="card-head">
+            <h2>Mapa de estaciones L1–L4</h2>
+            <div class="chip-row">
+              <button type="button" class="btn-chip" id="btn-map-clear">Vaciar todo</button>
+            </div>
+          </div>
+          <p class="helper-text">
+            Toca cualquier celda para cambiar modelo, marcar <strong>Disponible</strong>, asignar <strong>Golden / Pilot</strong> o fijar la estación.
+          </p>
+
+          <div class="map-legend">
+            <span class="legend-item"><i class="swatch swatch-occ"></i>Ocupada</span>
+            <span class="legend-item"><i class="swatch swatch-free"></i>Disponible</span>
+            <span class="legend-item"><i class="swatch swatch-fail"></i>Falla</span>
+            <span class="legend-item"><i class="swatch swatch-disc"></i>Desconectar</span>
+          </div>
+
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Mapa interactivo de estaciones L1 a L4">
+            <table class="station-grid" id="station-grid">
+              <thead>
+                <tr>
+                  <th scope="col">Est.</th>
+                  <th scope="col">L1</th>
+                  <th scope="col">L2</th>
+                  <th scope="col">L3</th>
+                  <th scope="col">L4</th>
+                </tr>
+              </thead>
+              <tbody id="station-grid-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 3: HxH PRUEBAS -->
+    <section id="panel-hxh" role="tabpanel" aria-labelledby="tab-hxh" hidden>
+      <div class="panel-body">
+        <div class="card">
+          <div class="card-head">
+            <h2 id="hxh-title">HxH Pruebas T2</h2>
+            <div class="kpi-pills">
+              <span class="kpi-pill" id="kpi-rec">Rec: 0</span>
+              <span class="kpi-pill" id="kpi-pass">Pass: 0</span>
+              <span class="kpi-pill kpi-yield" id="kpi-yield">Yield: 100%</span>
+            </div>
+          </div>
+
+          <div class="hour-strip" id="hour-strip" role="group" aria-label="Seleccionar hora"></div>
+
+          <div class="hour-editor">
+            <div class="hour-editor-head">
+              <h3 id="active-hour-label">Hora: 3:00 PM</h3>
+              <span class="badge" id="active-hour-totals">Rec: 0 · Pass: 0</span>
+            </div>
+
+            <div class="model-counters" id="model-counters"></div>
+
+            <div class="comment-block">
+              <label for="hour-comment">Comentarios (Fallas / TM)</label>
+              <input type="text" id="hour-comment" placeholder="Ej. Sin afectación en salidas">
+              <div class="chip-row quick-comments">
+                <button type="button" class="btn-chip" data-comment="Sin afectación en salidas">Sin afectación</button>
+                <button type="button" class="btn-chip" data-comment="Sin unidades falladas">Sin falladas</button>
+                <button type="button" class="btn-chip" data-comment="Se cubren comedores">Comedores</button>
+                <button type="button" class="btn-chip" data-comment="Fallas bajo validación">Bajo validación</button>
+                <button type="button" class="btn-chip" data-comment="En proceso de salidas">En salidas</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Plan del turno &amp; Fallas en Yield</h2>
+          </div>
+          <p class="helper-text">
+            Yield total = <code>Pass / (Pass + Qty. Fallas en YIELD)</code>. Ajusta aquí el Plan diario y las fallas acumuladas por modelo.
+          </p>
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Plan y fallas en Yield por modelo">
+            <table class="data-table" id="plan-yield-table">
+              <thead>
+                <tr>
+                  <th>Modelo</th>
+                  <th>Rec.</th>
+                  <th>Pass</th>
+                  <th>Plan</th>
+                  <th>Fallas Yield</th>
+                </tr>
+              </thead>
+              <tbody id="plan-yield-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 4: EXPORTAR IMÁGENES -->
+    <section id="panel-exportar" role="tabpanel" aria-labelledby="tab-exportar" hidden>
+      <div class="panel-body">
+        <div class="card export-hero">
+          <div class="card-head">
+            <h2>Imágenes listas para WhatsApp</h2>
+            <button type="button" class="btn-chip" id="btn-refresh-images">🔄 Actualizar</button>
+          </div>
+          <div class="options-row">
+            <label class="toggle-label">
+              <input type="checkbox" id="opt-map-details">
+              <span>Mostrar serial/estado pequeño en Mapa</span>
+            </label>
+          </div>
+          <div class="action-stack">
+            <button type="button" class="btn-primary" id="btn-share-all">📤 Compartir las 2 principales (Mapa + HxH)</button>
+            <button type="button" class="btn-secondary" id="btn-share-three">📤 Compartir las 3 imágenes (con Resumen)</button>
+          </div>
+          <p class="helper-text" id="share-support-note"></p>
+        </div>
+
+        <!-- Preview 1: Mapa L1-L4 -->
+        <article class="card preview-card">
+          <div class="card-head">
+            <h3>1. Mapa de Estaciones (L1–L4)</h3>
+            <div class="chip-row">
+              <button type="button" class="btn-chip btn-share-one" data-img="map">📤 Compartir</button>
+              <button type="button" class="btn-chip btn-dl-one" data-img="map">⬇️ PNG</button>
+            </div>
+          </div>
+          <div class="canvas-frame">
+            <canvas id="canvas-map"></canvas>
+          </div>
+        </article>
+
+        <!-- Preview 2: HxH Pruebas -->
+        <article class="card preview-card">
+          <div class="card-head">
+            <h3>2. HxH Pruebas</h3>
+            <div class="chip-row">
+              <button type="button" class="btn-chip btn-share-one" data-img="hxh">📤 Compartir</button>
+              <button type="button" class="btn-chip btn-dl-one" data-img="hxh">⬇️ PNG</button>
+            </div>
+          </div>
+          <div class="canvas-frame">
+            <canvas id="canvas-hxh"></canvas>
+          </div>
+        </article>
+
+        <!-- Preview 3: Resumen + HCR -->
+        <article class="card preview-card">
+          <div class="card-head">
+            <h3>3. Resumen por Línea + HCR</h3>
+            <div class="chip-row">
+              <button type="button" class="btn-chip btn-share-one" data-img="summary">📤 Compartir</button>
+              <button type="button" class="btn-chip btn-dl-one" data-img="summary">⬇️ PNG</button>
+            </div>
+          </div>
+          <div class="canvas-frame">
+            <canvas id="canvas-summary"></canvas>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- DIALOG: EDITAR ESTACIÓN -->
+  <dialog id="station-dialog" closedby="any" aria-labelledby="station-dialog-title">
+    <form method="dialog" class="dialog-form" id="station-form">
+      <div class="dialog-head">
+        <h1 id="station-dialog-title">Editar estación</h1>
+        <button type="submit" value="cancel" class="btn-icon" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="form-field">
+        <label for="dlg-model">Modelo / Ocupación</label>
+        <select id="dlg-model" autofocus>
+          <option value="Disponible">Disponible</option>
+          <option value="Ghostfish Lite">Ghostfish Lite</option>
+          <option value="SunFish">SunFish</option>
+          <option value="Stellaris Max">Stellaris Max</option>
+          <option value="STNG GEN">STNG GEN</option>
+          <option value="Yossarian">Yossarian</option>
+          <option value="ZebraFish PVT">ZebraFish PVT</option>
+          <option value="ZF Sampling">ZF Sampling</option>
+          <option value="Ghostfish Pilot">Ghostfish Pilot</option>
+          <option value="Golden">Golden</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label for="dlg-status">Estado</label>
+        <select id="dlg-status">
+          <option value="disponible">Disponible</option>
+          <option value="en_pruebas">En pruebas</option>
+          <option value="por_conectar">Por conectar</option>
+          <option value="falla">Falla</option>
+          <option value="desconectar">En desconexión</option>
+          <option value="fija">Fija (Golden / Pilot)</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label for="dlg-serial">Serial (opcional)</label>
+        <input type="text" id="dlg-serial" placeholder="Ej. GFLFLG265100990">
+      </div>
+
+      <div class="form-field">
+        <label for="dlg-note">Hora / Nota (opcional)</label>
+        <input type="text" id="dlg-note" placeholder="Ej. 1:30, falla Rx, PWTEST">
+      </div>
+
+      <label class="toggle-label">
+        <input type="checkbox" id="dlg-pinned">
+        <span>Fijar estación (no sobrescribir al pegar WhatsApp)</span>
+      </label>
+
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn-secondary">Cancelar</button>
+        <button type="submit" value="save" class="btn-primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIALOG: OPCIONES DE TURNO -->
+  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-dialog-title">
+    <form method="dialog" class="dialog-form">
+      <div class="dialog-head">
+        <h1 id="settings-dialog-title">Opciones de turno</h1>
+        <button type="submit" value="cancel" class="btn-icon" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="form-field">
+        <label for="dlg-date">Fecha del reporte</label>
+        <input type="date" id="dlg-date">
+      </div>
+
+      <div class="action-stack">
+        <button type="button" class="btn-secondary" id="btn-backup-server">💾 Guardar respaldo en laptop</button>
+        <button type="button" class="btn-secondary" id="btn-export-json">⬇️ Descargar respaldo (.json)</button>
+        <button type="button" class="btn-danger" id="btn-reset-hxh">🗑️ Reiniciar HxH (nuevo turno)</button>
+        <button type="button" class="btn-danger" id="btn-reset-all">🗑️ Reiniciar TODO</button>
+      </div>
+
+      <p class="helper-text" id="server-sync-status"></p>
+
+      <div class="dialog-actions">
+        <button type="submit" value="close" class="btn-primary">Listo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
