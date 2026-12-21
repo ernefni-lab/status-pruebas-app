@@ -36,6 +36,7 @@ const PREFIX_MAP = {
   YPI: { id: "yossarian", mapName: "Yossarian", summaryName: "Yossarian", shortCode: "YP" },
   ZFB: { id: "zebrafish", mapName: "ZebraFish PVT", summaryName: "ZebraFish PVT", shortCode: "ZF" },
   TGR: { id: "zebrafish", mapName: "ZebraFish PVT", summaryName: "ZebraFish PVT", shortCode: "ZF" },
+  SZT: { id: "zf_bloom", mapName: "ZF Sampling", summaryName: "ZF SAMPLING", shortCode: "ZFB" },
   ZFS: { id: "zf_bloom", mapName: "ZF Sampling", summaryName: "ZF SAMPLING", shortCode: "ZFB" },
   BLM: { id: "zf_bloom", mapName: "ZF Sampling", summaryName: "ZF SAMPLING", shortCode: "ZFB" },
 };
@@ -247,11 +248,15 @@ function lookupModelBySerial(serial) {
 
 function classifyStatus(noteText, pwtestRunning) {
   const t = noteText.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  if (/\b(falla|fail|error|debug|rework|ng)\b/.test(t)) return "falla";
-  if (/\b(desconex|desconectar|pass|listo|terminad|salio)\b/.test(t)) return "desconectar";
-  if (/\b(por\s*conectar|sin\s*conectar|pendiente|parada|espera|en\s*espera)\b/.test(t)) return "por_conectar";
-  if (/\bpwtest\b/.test(t)) return pwtestRunning ? "en_pruebas" : "por_conectar";
+  if (/\b(falla\w*|fail\w*|error|debug|rework|ng)\b/.test(t)) return "falla";
+  if (/\b(desconex\w*|desconectar|pass|listo|terminad\w*|salio)\b/.test(t)) return "desconectar";
+  if (/\b(por\s*conectar|sin\s*conectar|pendiente|parada|espera|en\s*espera|nuevo)\b/.test(t)) return "por_conectar";
+  if (/\b(pwtest|pwer\s*test|power\s*test)\b/.test(t)) return pwtestRunning ? "en_pruebas" : "por_conectar";
   return "en_pruebas";
+}
+
+function normalizeHeaderText(str) {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 }
 
 function parseWhatsAppStatus(text, options = {}) {
@@ -276,9 +281,9 @@ function parseWhatsAppStatus(text, options = {}) {
     if (!line) continue;
 
     // Ignore headings
-    if (/^(proximas\s+salidas|salidas\s+proximas|salidas|team\b|enfoque\b)/i.test(line)) {
+    if (/^(proximas\s+salidas|salidas\s+proximas|salidas|team\b|enfoque\b)/i.test(normalizeHeaderText(line))) {
       // Check if serial is inline after "Salidas próximas SZFFLG..."
-      const inlineMatch = line.match(/(?:proximas\s+salidas|salidas\s+proximas)\s+(.+)$/i);
+      const inlineMatch = line.match(/(?:pr[oó]ximas\s+salidas|salidas\s+pr[oó]ximas)\s+(.+)$/i);
       if (inlineMatch && /[A-Z]{3}[A-Z0-9]{2,4}\d{5,}/i.test(inlineMatch[1])) {
         line = inlineMatch[1].trim();
       } else {
@@ -286,8 +291,10 @@ function parseWhatsAppStatus(text, options = {}) {
       }
     }
 
-    // Detect line header: L1, L2, L3, L4 (optionally followed by a model shorthand like "L2 SF")
-    const lineHeader = line.match(/^L([1-4])(?:\s*[:\-]?\s*([A-Za-z]+))?$/i);
+    // Detect line header in all common variants:
+    // "L1", "L1:", "Status L1:", "Línea 2", "LINEA 4:", "L2 SF"
+    const normLine = normalizeHeaderText(line);
+    const lineHeader = normLine.match(/^(?:status\s+)?(?:linea\s*|l)\s*([1-4])\s*[:\-]?\s*([A-Za-z]+)?$/i);
     if (lineHeader) {
       currentLine = `L${lineHeader[1]}`;
       lineModelFallback = lineHeader[2] ? SHORT_MODEL_ALIASES[lineHeader[2].toUpperCase()] || null : null;
@@ -295,14 +302,14 @@ function parseWhatsAppStatus(text, options = {}) {
     }
 
     // Detect standalone model shorthand right under L1..L4 (e.g. "GF", "ZF", "SX", "SF")
-    const standaloneAlias = SHORT_MODEL_ALIASES[line.toUpperCase()];
+    const standaloneAlias = SHORT_MODEL_ALIASES[normLine.toUpperCase()];
     if (standaloneAlias && currentLine) {
       lineModelFallback = standaloneAlias;
       continue;
     }
 
     // Detect HCR line if user ever writes "HCR 10 1 1"
-    const hcrMatch = line.match(/^HCR\s*[:\-]?\s*(\d+)\s+(\d+)\s+(\d+)/i);
+    const hcrMatch = normLine.match(/^HCR\s*[:\-]?\s*(\d+)\s+(\d+)\s+(\d+)/i);
     if (hcrMatch) {
       state.hcr = {
         asistencia: parseInt(hcrMatch[1], 10),
@@ -314,22 +321,27 @@ function parseWhatsAppStatus(text, options = {}) {
 
     // Split multiple serial entries accidentally concatenated on the same line:
     // e.g. "SXTFLG265100937 PWTEST SXTFLG265100842 en desconexión"
-    const segments = line
-      .split(/(?=(?:^|\s)(?:E\d{1,2}\s*[:\-]?\s*)?[A-Z]{3}[A-Z0-9]{2,4}\d{6,}\b)/i)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    // Only split when 2+ serials exist so "E1: SERIAL..." is never detached from "E1:"
+    const serialHits = line.match(/[A-Z]{3}[A-Z0-9]{2,4}\d{6,}\b/gi) || [];
+    const segments =
+      serialHits.length > 1
+        ? line
+            .split(/\s+(?=(?:E\d{1,2}\s*[:\-]?\s*)?[A-Z]{3}[A-Z0-9]{2,4}\d{6,}\b)/i)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [line];
 
     for (const seg of segments) {
       // Optional explicit line prefix on the segment itself ("L2 E3 SZF...")
       let targetLine = currentLine;
       let body = seg;
-      const inlineLine = body.match(/^L([1-4])\s+(.+)$/i);
+      const inlineLine = body.match(/^(?:l[ií]nea\s*|l)\s*([1-4])\s+(.+)$/i);
       if (inlineLine) {
         targetLine = `L${inlineLine[1]}`;
         body = inlineLine[2].trim();
       }
 
-      // Optional explicit station ("E1", "E04", "E11")
+      // Optional explicit station ("E1:", "E04", "E11 -")
       let explicitStation = null;
       const stMatch = body.match(/^E0?(\d{1,2})\s*[:\-]?\s+(.+)$/i);
       if (stMatch) {
@@ -337,23 +349,36 @@ function parseWhatsAppStatus(text, options = {}) {
         body = stMatch[2].trim();
       }
 
-      // Special fixed label (e.g. "E8 Ghostfish Pilot" or "E9 Golden")
-      if (explicitStation && targetLine && /^(ghostfish\s*pilot|golden|disponible)$/i.test(body)) {
-        const lower = body.toLowerCase();
-        entries.push({
-          line: targetLine,
-          stationNum: explicitStation,
-          serial: "",
-          modelInfo: {
-            id: null,
-            mapName: lower === "golden" ? "Golden" : lower.includes("pilot") ? "Ghostfish Pilot" : "Disponible",
-            summaryName: body,
-            shortCode: "",
-          },
-          status: lower === "disponible" ? "disponible" : "fija",
-          note: lower === "disponible" ? "" : "Fija",
-        });
-        continue;
+      // Special explicit station labels (e.g. "E3: Disponible", "E6: Rack cliente", "E8: Ghostfish Pilot", "E9: Golden")
+      if (explicitStation && targetLine) {
+        const normBody = normalizeHeaderText(body).toLowerCase();
+        if (/^(disponible|libre|vacia|vacio|-|na|n\/a)$/.test(normBody)) {
+          entries.push({
+            line: targetLine,
+            stationNum: explicitStation,
+            serial: "",
+            modelInfo: { id: null, mapName: "Disponible", summaryName: "Disponible", shortCode: "" },
+            status: "disponible",
+            note: "",
+          });
+          continue;
+        }
+        if (/^(ghostfish\s*pilot|golden|rack\s*cliente|cliente)$/.test(normBody)) {
+          const prettyName = normBody.includes("golden")
+            ? "Golden"
+            : normBody.includes("pilot")
+            ? "Ghostfish Pilot"
+            : "Rack cliente";
+          entries.push({
+            line: targetLine,
+            stationNum: explicitStation,
+            serial: "",
+            modelInfo: { id: null, mapName: prettyName, summaryName: prettyName, shortCode: "" },
+            status: "fija",
+            note: prettyName === "Rack cliente" ? "Cliente" : "Fija",
+          });
+          continue;
+        }
       }
 
       // Full serial pattern (e.g. GFLFLG265100996, SZFFLG265100902, SXTFLG265100841)
@@ -1470,17 +1495,18 @@ function handleParse(goToImages) {
   }
 
   const { placed, overflow } = applyParsedEntries(entries);
+  const occupiedCount = entries.filter((e) => e.status !== "disponible").length;
   saveState(true);
   renderAll();
 
   fb.hidden = false;
   fb.textContent =
     overflow.length > 0
-      ? `Listo: ${entries.length} unidades leídas (${placed} en mapa, ${overflow.length} extra sumadas al Resumen).`
-      : `Listo: ${entries.length} unidades procesadas y acomodadas en Mapa L1–L4 + Resumen.`;
+      ? `Listo: ${occupiedCount} unidades leídas (${placed} estaciones actualizadas, ${overflow.length} extra sumadas al Resumen).`
+      : `Listo: ${occupiedCount} unidades procesadas y acomodadas en Mapa L1–L4 + Resumen.`;
 
   showDeltaBanner();
-  showToast(`${entries.length} unidades actualizadas`);
+  showToast(`${occupiedCount} unidades actualizadas`);
 
   if (goToImages) {
     selectTab("tab-exportar");
