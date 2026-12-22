@@ -769,7 +769,7 @@ function renderHxH() {
     card.innerHTML = `
       <div class="model-card-title">
         <strong>${escapeHtml(m.name)}</strong>
-        <span>${escapeHtml(m.pn || m.shortCode)}</span>
+        <span>${escapeHtml(m.shortCode)}</span>
       </div>
       <div class="counter-row">
         <span class="counter-label">Recibido</span>
@@ -921,14 +921,13 @@ function renderHxHCanvas(canvas) {
   const colCommW = 340;
 
   const titleH = 34;
-  const pnH = 22;
-  const modelH = 24;
+  const modelH = 30;
   const subRowH = 23;
   const footerRowH = 25;
 
   const numHours = state.hxh.rows.length;
   const logicalW = colHourW + colTypeW + colModelW * HXH_MODELS.length + colTotalW + colCommW;
-  const logicalH = titleH + pnH + modelH + numHours * subRowH * 2 + footerRowH * 2;
+  const logicalH = titleH + modelH + numHours * subRowH * 2 + footerRowH * 2;
 
   canvas.width = logicalW * scale;
   canvas.height = logicalH * scale;
@@ -949,38 +948,25 @@ function renderHxHCanvas(canvas) {
     paddingX: 10,
   });
 
-  // Top-left header cells (Asistencia / Modelo)
+  // Top-left header cells (Hora / Modelo)
   const hdrY = titleH;
-  drawCell(ctx, 0, hdrY, colHourW, pnH + modelH, { fill: "#ffffff", stroke: "#000000" });
-  drawCell(ctx, colHourW, hdrY, colTypeW / 2, pnH, {
-    fill: "#ffffff",
+  drawCell(ctx, 0, hdrY, colHourW, modelH, {
+    fill: "#9BC2E6",
     stroke: "#000000",
-    text: "Asist.",
-    font: "bold 11px Calibri, Arial, sans-serif",
+    text: "Hora",
+    font: "bold 12px Calibri, Arial, sans-serif",
   });
-  drawCell(ctx, colHourW + colTypeW / 2, hdrY, colTypeW / 2, pnH + modelH, {
-    fill: "#ffffff",
+  drawCell(ctx, colHourW, hdrY, colTypeW, modelH, {
+    fill: "#9BC2E6",
     stroke: "#000000",
     text: "Modelo",
-    font: "bold 11px Calibri, Arial, sans-serif",
-  });
-  drawCell(ctx, colHourW, hdrY + pnH, colTypeW / 2, modelH, {
-    fill: "#ffffff",
-    stroke: "#000000",
-    text: "",
     font: "bold 12px Calibri, Arial, sans-serif",
   });
 
-  // Model headers (Part Number + Model Name)
+  // Model headers (sin fila TYE)
   let x = colHourW + colTypeW;
   for (const m of HXH_MODELS) {
-    drawCell(ctx, x, hdrY, colModelW, pnH, {
-      fill: "#9BC2E6",
-      stroke: "#000000",
-      text: m.pn,
-      font: "bold 11px Calibri, Arial, sans-serif",
-    });
-    drawCell(ctx, x, hdrY + pnH, colModelW, modelH, {
+    drawCell(ctx, x, hdrY, colModelW, modelH, {
       fill: "#DDEBF7",
       stroke: "#000000",
       text: m.name,
@@ -990,13 +976,13 @@ function renderHxHCanvas(canvas) {
   }
 
   // Total & Comentarios headers
-  drawCell(ctx, x, hdrY, colTotalW, pnH + modelH, {
+  drawCell(ctx, x, hdrY, colTotalW, modelH, {
     fill: "#9BC2E6",
     stroke: "#000000",
     text: "Total",
     font: "bold 13px Calibri, Arial, sans-serif",
   });
-  drawCell(ctx, x + colTotalW, hdrY, colCommW, pnH + modelH, {
+  drawCell(ctx, x + colTotalW, hdrY, colCommW, modelH, {
     fill: "#9BC2E6",
     stroke: "#000000",
     text: "Comentarios (Fallas / TM)",
@@ -1004,7 +990,7 @@ function renderHxHCanvas(canvas) {
   });
 
   // Hour rows
-  let y = hdrY + pnH + modelH;
+  let y = hdrY + modelH;
   for (const row of state.hxh.rows) {
     const blockH = subRowH * 2;
     drawCell(ctx, 0, y, colHourW, blockH, {
