@@ -23,9 +23,6 @@ const HXH_MODELS = [
   { id: "zebrafish", name: "ZebraFish PVT", mapName: "ZebraFish PVT", shortCode: "ZF", pn: "TYEH-1265209_00-FG", defaultPlan: 0 },
   { id: "sunfish", name: "Sunfish", mapName: "SunFish", shortCode: "SF", pn: "TYEH-1255894_00-FG", defaultPlan: 48 },
   { id: "stellaris", name: "Stellaris Max", mapName: "Stellaris Max", shortCode: "SX", pn: "TYEH-1233811_00-FG", defaultPlan: 8 },
-  { id: "ghostfish", name: "Ghostfish Lite", mapName: "Ghostfish Lite", shortCode: "GF", pn: "TYEH-1228748_00-FG-CR", defaultPlan: 20 },
-  { id: "stng", name: "STNG GEN", mapName: "STNG GEN", shortCode: "STNG", pn: "TYEH-1262201_00-FG", defaultPlan: 11 },
-  { id: "yossarian", name: "Yossarian", mapName: "Yossarian", shortCode: "YP", pn: "TYEH-1263957_00-FG", defaultPlan: 0 },
 ];
 
 const PREFIX_MAP = {
@@ -547,8 +544,9 @@ function applyParsedEntries(entries) {
   const nextSnapshot = {};
   const delta = { newRec: {}, newPass: {}, newFail: {}, totalChanges: 0 };
 
+  const hxhModelIds = new Set(HXH_MODELS.map((m) => m.id));
   for (const entry of entries) {
-    if (!entry.serial || !entry.modelInfo.id) continue;
+    if (!entry.serial || !entry.modelInfo.id || !hxhModelIds.has(entry.modelInfo.id)) continue;
     const mId = entry.modelInfo.id;
     nextSnapshot[entry.serial] = { status: entry.status, modelId: mId };
 
@@ -918,8 +916,8 @@ function renderHxHCanvas(canvas) {
   const scale = 2;
   const colHourW = 92;
   const colTypeW = 86;
-  const colModelW = 136;
-  const colTotalW = 72;
+  const colModelW = 156;
+  const colTotalW = 76;
   const colCommW = 340;
 
   const titleH = 34;
