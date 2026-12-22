@@ -13,7 +13,7 @@ const LINE_CONFIG = [
 ];
 
 const SHIFTS = {
-  T1: ["7:00 AM", "8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM"],
+  T1: ["7:00 AM", "8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM"],
   T2: ["3:00 PM", "4:00 PM", "5:00 PM", "6:00 PM", "7:00 PM", "8:00 PM", "9:00 PM", "10:00 PM"],
   T3: ["11:00 PM", "12:00 AM", "1:00 AM", "2:00 AM", "3:00 AM", "4:00 AM", "5:00 AM", "6:00 AM"],
 };
@@ -113,8 +113,8 @@ function createEmptyStations() {
   return stations;
 }
 
-function createEmptyHxH(shift = "T2") {
-  const hours = SHIFTS[shift] || SHIFTS.T2;
+function createEmptyHxH(shift = "T1") {
+  const hours = SHIFTS[shift] || SHIFTS.T1;
   const rows = hours.map((label) => {
     const rec = {};
     const pass = {};
@@ -147,7 +147,7 @@ function createEmptySummary() {
 
 function createDefaultState() {
   return {
-    shift: "T2",
+    shift: "T1",
     date: todayISO(),
     rawText: "",
     activeHourIndex: 0,
@@ -159,7 +159,7 @@ function createDefaultState() {
     stations: createEmptyStations(),
     summary: createEmptySummary(),
     hcr: { asistencia: 10, retraso: 0, falta: 0 },
-    hxh: createEmptyHxH("T2"),
+    hxh: createEmptyHxH("T1"),
     lastSnapshot: {}, // serial -> { status, modelId }
   };
 }
@@ -168,20 +168,45 @@ let state = loadState();
 let editingSlot = null;
 let pendingDelta = null;
 
+function syncShiftRows(hxh, shift) {
+  const labels = SHIFTS[shift] || SHIFTS.T1;
+  const rows = [];
+  for (let i = 0; i < labels.length; i++) {
+    const existing = hxh.rows && hxh.rows[i];
+    if (existing) {
+      rows.push({ ...existing, label: labels[i] });
+    } else {
+      const rec = {};
+      const pass = {};
+      for (const m of HXH_MODELS) {
+        rec[m.id] = 0;
+        pass[m.id] = 0;
+      }
+      rows.push({ label: labels[i], rec, pass, comment: "" });
+    }
+  }
+  hxh.rows = rows;
+  return hxh;
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
     const base = createDefaultState();
+    const shift = parsed.shift || base.shift;
+    const hxh = syncShiftRows(parsed.hxh || base.hxh, shift);
     return {
       ...base,
       ...parsed,
+      shift,
+      activeHourIndex: Math.min(parsed.activeHourIndex || 0, hxh.rows.length - 1),
       options: { ...base.options, ...(parsed.options || {}) },
       hcr: { ...base.hcr, ...(parsed.hcr || {}) },
       stations: parsed.stations || base.stations,
       summary: parsed.summary || base.summary,
-      hxh: parsed.hxh || base.hxh,
+      hxh,
       lastSnapshot: parsed.lastSnapshot || {},
     };
   } catch {
@@ -248,9 +273,9 @@ function lookupModelBySerial(serial) {
 
 function classifyStatus(noteText, pwtestRunning) {
   const t = noteText.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  if (/\b(falla\w*|fail\w*|error|debug|rework|ng)\b/.test(t)) return "falla";
+  if (/\b(falla\w*|fail\w*|abortad\w*|error|debug|rework|ng)\b/.test(t)) return "falla";
   if (/\b(desconex\w*|desconectar|pass|listo|terminad\w*|salio)\b/.test(t)) return "desconectar";
-  if (/\b(por\s*conectar|sin\s*conectar|pendiente|parada|espera|en\s*espera|nuevo)\b/.test(t)) return "por_conectar";
+  if (/\b(por\s*conectar|sin\s*conectar|conectando|pendiente|parada|espera|en\s*espera|nuevo\w*)\b/.test(t)) return "por_conectar";
   if (/\b(pwtest|pwer\s*test|power\s*test)\b/.test(t)) return pwtestRunning ? "en_pruebas" : "por_conectar";
   return "en_pruebas";
 }
@@ -275,8 +300,8 @@ function parseWhatsAppStatus(text, options = {}) {
     line = line.replace(/^\[[^\]]+\]\s*[^:]+:\s*/, "").trim();
     if (!line) continue;
 
-    // Strip mentions like "@Maneloco Ing"
-    if (/^@/.test(line)) continue;
+    // Strip mentions like "@Maneloco Ing" or comment lines "# Actualizado..."
+    if (/^[@#]/.test(line)) continue;
     line = line.replace(/@\S+(?:\s+Ing\b)?/gi, "").trim();
     if (!line) continue;
 
@@ -349,17 +374,17 @@ function parseWhatsAppStatus(text, options = {}) {
         body = stMatch[2].trim();
       }
 
-      // Special explicit station labels (e.g. "E3: Disponible", "E6: Rack cliente", "E8: Ghostfish Pilot", "E9: Golden")
+      // Special explicit station labels (e.g. "E3: Disponible", "E7: Sin conexion", "E1: Nuevo conectando", "E6: Rack cliente")
       if (explicitStation && targetLine) {
         const normBody = normalizeHeaderText(body).toLowerCase();
-        if (/^(disponible|libre|vacia|vacio|-|na|n\/a)$/.test(normBody)) {
+        if (/^(disponible|libre|vacia|vacio|sin\s*conexion|offline|-|na|n\/a)$/.test(normBody)) {
           entries.push({
             line: targetLine,
             stationNum: explicitStation,
             serial: "",
             modelInfo: { id: null, mapName: "Disponible", summaryName: "Disponible", shortCode: "" },
             status: "disponible",
-            note: "",
+            note: normBody.includes("conexion") || normBody === "offline" ? "Sin conexión" : "",
           });
           continue;
         }
@@ -378,6 +403,27 @@ function parseWhatsAppStatus(text, options = {}) {
             note: prettyName === "Rack cliente" ? "Cliente" : "Fija",
           });
           continue;
+        }
+        // Manual shorthand without serial yet: "E1: Nuevo conectando", "E2: Por conectar", "E4: PWTEST (~1:40)"
+        if (!/[A-Z]{3}[A-Z0-9]{2,4}\d{5,}/i.test(body) && !/^\d{3,4}\b/.test(body)) {
+          if (/\b(nuevo|conectando|por\s*conectar|sin\s*conectar|pwtest|pwer\s*test)\b/.test(normBody)) {
+            const fallback =
+              lineModelFallback ||
+              (targetLine === "L1"
+                ? PREFIX_MAP.GFL
+                : targetLine === "L4"
+                ? PREFIX_MAP.SXT
+                : PREFIX_MAP.SZF);
+            entries.push({
+              line: targetLine,
+              stationNum: explicitStation,
+              serial: "",
+              modelInfo: fallback,
+              status: classifyStatus(body, pwtestRunning),
+              note: body,
+            });
+            continue;
+          }
         }
       }
 
@@ -1585,10 +1631,8 @@ function init() {
   document.getElementById("shift-select").addEventListener("change", (e) => {
     const newShift = e.target.value;
     state.shift = newShift;
-    const labels = SHIFTS[newShift];
-    state.hxh.rows.forEach((row, i) => {
-      if (labels[i]) row.label = labels[i];
-    });
+    syncShiftRows(state.hxh, newShift);
+    state.activeHourIndex = Math.min(state.activeHourIndex, state.hxh.rows.length - 1);
     saveState(true);
     renderAll();
     showToast(`Cambiado a turno ${newShift}`);
