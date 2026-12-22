@@ -13,7 +13,7 @@ const LINE_CONFIG = [
 ];
 
 const SHIFTS = {
-  T1: ["7:00 AM", "8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM"],
+  T1: ["7:00 AM", "8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM"],
   T2: ["3:00 PM", "4:00 PM", "5:00 PM", "6:00 PM", "7:00 PM", "8:00 PM", "9:00 PM", "10:00 PM"],
   T3: ["11:00 PM", "12:00 AM", "1:00 AM", "2:00 AM", "3:00 AM", "4:00 AM", "5:00 AM", "6:00 AM"],
 };
@@ -647,89 +647,11 @@ function renderAll() {
   document.getElementById("opt-keep-pinned").checked = state.options.keepPinned;
   document.getElementById("opt-pwtest-running").checked = state.options.pwtestRunning;
   document.getElementById("opt-map-details").checked = state.options.mapDetails;
-  document.getElementById("hcr-asistencia").value = state.hcr.asistencia;
-  document.getElementById("hcr-retraso").value = state.hcr.retraso;
-  document.getElementById("hcr-falta").value = state.hcr.falta;
   document.getElementById("dlg-date").value = state.date;
 
-  renderSummaryTable();
   renderStationGrid();
   renderHxH();
   renderAllCanvases();
-}
-
-function renderSummaryTable() {
-  const tbody = document.getElementById("summary-tbody");
-  const tfoot = document.getElementById("summary-tfoot");
-  tbody.innerHTML = "";
-
-  let totPruebas = 0;
-  let totPorCon = 0;
-  let totFallas = 0;
-  let totDesc = 0;
-
-  state.summary.forEach((row, idx) => {
-    totPruebas += Number(row.enPruebas) || 0;
-    totPorCon += Number(row.porConectar) || 0;
-    totFallas += Number(row.fallas) || 0;
-    totDesc += Number(row.desconectar) || 0;
-
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td><strong>${row.line}</strong></td>
-      <td><input type="text" class="model-input" data-idx="${idx}" data-field="model" value="${escapeAttr(row.model)}" aria-label="Modelo ${row.line}"></td>
-      <td><input type="number" min="0" inputmode="numeric" data-idx="${idx}" data-field="enPruebas" value="${row.enPruebas}" aria-label="En pruebas ${row.line}"></td>
-      <td><input type="number" min="0" inputmode="numeric" data-idx="${idx}" data-field="porConectar" value="${row.porConectar}" aria-label="Por conectar ${row.line}"></td>
-      <td><input type="number" min="0" inputmode="numeric" data-idx="${idx}" data-field="fallas" value="${row.fallas}" aria-label="Fallas ${row.line}"></td>
-      <td><input type="number" min="0" inputmode="numeric" data-idx="${idx}" data-field="desconectar" value="${row.desconectar}" aria-label="Desconectar ${row.line}"></td>
-      <td><input type="text" class="obs-input" data-idx="${idx}" data-field="observaciones" value="${escapeAttr(row.observaciones)}" placeholder="Ej. 1 GF en prueba" aria-label="Observaciones ${row.line}"></td>
-    `;
-    tbody.appendChild(tr);
-  });
-
-  const grandTotal = totPruebas + totPorCon + totFallas + totDesc;
-  tfoot.innerHTML = `
-    <tr>
-      <td colspan="2">Totales</td>
-      <td>${totPruebas}</td>
-      <td>${totPorCon}</td>
-      <td>${totFallas}</td>
-      <td>${totDesc}</td>
-      <td>Total: ${grandTotal}</td>
-    </tr>
-  `;
-  document.getElementById("total-units-badge").textContent = `${grandTotal} unidades`;
-
-  tbody.querySelectorAll("input").forEach((inp) => {
-    inp.addEventListener("input", () => {
-      const i = Number(inp.dataset.idx);
-      const field = inp.dataset.field;
-      state.summary[i][field] = inp.type === "number" ? Math.max(0, parseInt(inp.value || "0", 10)) : inp.value;
-      updateSummaryTotalsOnly();
-      saveState(true);
-      renderSummaryCanvas(document.getElementById("canvas-summary"));
-    });
-  });
-}
-
-function updateSummaryTotalsOnly() {
-  const tfoot = document.getElementById("summary-tfoot");
-  const totPruebas = state.summary.reduce((s, r) => s + (Number(r.enPruebas) || 0), 0);
-  const totPorCon = state.summary.reduce((s, r) => s + (Number(r.porConectar) || 0), 0);
-  const totFallas = state.summary.reduce((s, r) => s + (Number(r.fallas) || 0), 0);
-  const totDesc = state.summary.reduce((s, r) => s + (Number(r.desconectar) || 0), 0);
-  const grandTotal = totPruebas + totPorCon + totFallas + totDesc;
-  tfoot.innerHTML = `
-    <tr>
-      <td colspan="2">Totales</td>
-      <td>${totPruebas}</td>
-      <td>${totPorCon}</td>
-      <td>${totFallas}</td>
-      <td>${totDesc}</td>
-      <td>Total: ${grandTotal}</td>
-    </tr>
-  `;
-  document.getElementById("total-units-badge").textContent = `${grandTotal} unidades`;
 }
 
 function renderStationGrid() {
@@ -815,9 +737,6 @@ function renderHxH() {
   const totals = computeHxHTotals();
   document.getElementById("kpi-rec").textContent = `Rec: ${totals.grandRec}`;
   document.getElementById("kpi-pass").textContent = `Pass: ${totals.grandPass}`;
-  const kpiY = document.getElementById("kpi-yield");
-  kpiY.textContent = `Yield: ${totals.yieldPct.toFixed(2)}%`;
-  kpiY.className = `kpi-pill kpi-yield ${totals.yieldPct >= 90 ? "good" : "bad"}`;
 
   // Hour selector pills
   const strip = document.getElementById("hour-strip");
@@ -889,35 +808,6 @@ function renderHxH() {
 
   const commentInput = document.getElementById("hour-comment");
   commentInput.value = activeRow.comment || "";
-
-  // Plan & Fallas Yield table
-  const pyBody = document.getElementById("plan-yield-tbody");
-  pyBody.innerHTML = "";
-  for (const m of HXH_MODELS) {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td style="text-align:left"><strong>${escapeHtml(m.name)}</strong></td>
-      <td>${totals.recTotals[m.id]}</td>
-      <td>${totals.passTotals[m.id]}</td>
-      <td><input type="number" min="0" inputmode="numeric" data-py="plan" data-model="${m.id}" value="${state.hxh.plan[m.id] || 0}" aria-label="Plan ${m.name}"></td>
-      <td><input type="number" min="0" inputmode="numeric" data-py="yieldFails" data-model="${m.id}" value="${state.hxh.yieldFails[m.id] || 0}" aria-label="Fallas Yield ${m.name}"></td>
-    `;
-    pyBody.appendChild(tr);
-  }
-
-  pyBody.querySelectorAll("input").forEach((inp) => {
-    inp.addEventListener("input", () => {
-      const field = inp.dataset.py;
-      const mId = inp.dataset.model;
-      state.hxh[field][mId] = Math.max(0, parseInt(inp.value || "0", 10));
-      saveState(true);
-      const t = computeHxHTotals();
-      const ky = document.getElementById("kpi-yield");
-      ky.textContent = `Yield: ${t.yieldPct.toFixed(2)}%`;
-      ky.className = `kpi-pill kpi-yield ${t.yieldPct >= 90 ? "good" : "bad"}`;
-      renderHxHCanvas(document.getElementById("canvas-hxh"));
-    });
-  });
 }
 
 // ----------------------------------------------------------------------------
@@ -926,7 +816,6 @@ function renderHxH() {
 function renderAllCanvases() {
   renderMapCanvas(document.getElementById("canvas-map"));
   renderHxHCanvas(document.getElementById("canvas-hxh"));
-  renderSummaryCanvas(document.getElementById("canvas-summary"));
 }
 
 function drawCell(ctx, x, y, w, h, { fill, stroke = "#000000", lineWidth = 1, text = "", font = "14px Calibri, Arial, sans-serif", color = "#000000", align = "center", paddingX = 8 } = {}) {
@@ -1041,7 +930,7 @@ function renderHxHCanvas(canvas) {
 
   const numHours = state.hxh.rows.length;
   const logicalW = colHourW + colTypeW + colModelW * HXH_MODELS.length + colTotalW + colCommW;
-  const logicalH = titleH + pnH + modelH + numHours * subRowH * 2 + footerRowH * 6;
+  const logicalH = titleH + pnH + modelH + numHours * subRowH * 2 + footerRowH * 2;
 
   canvas.width = logicalW * scale;
   canvas.height = logicalH * scale;
@@ -1080,7 +969,7 @@ function renderHxHCanvas(canvas) {
   drawCell(ctx, colHourW, hdrY + pnH, colTypeW / 2, modelH, {
     fill: "#ffffff",
     stroke: "#000000",
-    text: String(state.hcr.asistencia || ""),
+    text: "",
     font: "bold 12px Calibri, Arial, sans-serif",
   });
 
@@ -1238,169 +1127,6 @@ function renderHxHCanvas(canvas) {
 
   drawFooterRow("Recibido", (m) => ({ text: t.recTotals[m.id] }), t.grandRec, { fill: "#FFFFFF" });
   drawFooterRow("Pass", (m) => ({ text: t.passTotals[m.id] }), t.grandPass, { fill: "#FFFFFF" });
-  drawFooterRow("Plan", (m) => ({ text: state.hxh.plan[m.id] > 0 ? state.hxh.plan[m.id] : "" }), t.grandPlan || "", { fill: "#FFFFFF" });
-
-  drawFooterRow(
-    "% Cumplimiento",
-    (m) => {
-      const pl = Number(state.hxh.plan[m.id]) || 0;
-      const pct = pl > 0 ? `${((t.passTotals[m.id] / pl) * 100).toFixed(0)}%` : "NA";
-      return { text: pct, fill: "#70AD47" };
-    },
-    t.compliancePct !== null ? `${t.compliancePct.toFixed(1)}%` : "NA",
-    { fill: "#70AD47", totalFill: "#70AD47" }
-  );
-
-  drawFooterRow(
-    "Qty. Fallas en YIELD",
-    (m) => {
-      const f = Number(state.hxh.yieldFails[m.id]) || 0;
-      return { text: f > 0 ? f : "", color: "#C00000", fill: "#DDEBF7" };
-    },
-    t.grandFails,
-    { fill: "#DDEBF7", totalFill: "#9BC2E6" }
-  );
-
-  drawFooterRow(
-    "Yield",
-    (m) => {
-      const p = t.passTotals[m.id];
-      const f = Number(state.hxh.yieldFails[m.id]) || 0;
-      const den = p + f;
-      if (den === 0) return { text: "", fill: "#70AD47" };
-      const yp = (p / den) * 100;
-      return {
-        text: `${yp.toFixed(2)}%`,
-        fill: yp >= 90 ? "#70AD47" : "#FF6B6B",
-      };
-    },
-    `${t.yieldPct.toFixed(2)}%`,
-    {
-      fill: "#70AD47",
-      totalFill: t.yieldPct >= 90 ? "#70AD47" : "#FF6B6B",
-    }
-  );
-}
-
-function renderSummaryCanvas(canvas) {
-  const scale = 2;
-  const cols = [
-    { label: "Linea", w: 72 },
-    { label: "Modelo", w: 145 },
-    { label: "En pruebas", w: 112 },
-    { label: "Por conectar", w: 112 },
-    { label: "Fallas", w: 80 },
-    { label: "Desconectar", w: 112 },
-    { label: "Observaciones", w: 195 },
-  ];
-  const pad = 12;
-  const rowH = 30;
-  const tableW = cols.reduce((s, c) => s + c.w, 0);
-  const logicalW = tableW + pad * 2;
-  const logicalH = pad * 2 + rowH * 12;
-
-  canvas.width = logicalW * scale;
-  canvas.height = logicalH * scale;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(scale, scale);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, logicalW, logicalH);
-
-  // Subtle Excel gridlines
-  ctx.strokeStyle = "#E5E7EB";
-  ctx.lineWidth = 1;
-  for (let gx = pad; gx <= logicalW; gx += 80) {
-    ctx.beginPath();
-    ctx.moveTo(gx, 0);
-    ctx.lineTo(gx, logicalH);
-    ctx.stroke();
-  }
-  for (let gy = pad; gy <= logicalH; gy += rowH) {
-    ctx.beginPath();
-    ctx.moveTo(0, gy);
-    ctx.lineTo(logicalW, gy);
-    ctx.stroke();
-  }
-
-  // Header row
-  let x = pad;
-  let y = pad;
-  for (const c of cols) {
-    drawCell(ctx, x, y, c.w, rowH, {
-      fill: "#9BC2E6",
-      stroke: "#000000",
-      text: c.label,
-      font: "bold 15px Calibri, Arial, sans-serif",
-      align: "left",
-      paddingX: 8,
-    });
-    x += c.w;
-  }
-
-  // Data rows L1-L4
-  let totP = 0, totPC = 0, totF = 0, totD = 0;
-  y += rowH;
-  for (const row of state.summary) {
-    totP += Number(row.enPruebas) || 0;
-    totPC += Number(row.porConectar) || 0;
-    totF += Number(row.fallas) || 0;
-    totD += Number(row.desconectar) || 0;
-
-    const vals = [row.line, row.model, row.enPruebas, row.porConectar, row.fallas, row.desconectar, row.observaciones];
-    x = pad;
-    vals.forEach((v, idx) => {
-      const isNum = idx >= 2 && idx <= 5;
-      drawCell(ctx, x, y, cols[idx].w, rowH, {
-        fill: "#ffffff",
-        stroke: "#000000",
-        text: v,
-        font: "15px Calibri, Arial, sans-serif",
-        align: isNum ? "right" : "left",
-        paddingX: 8,
-      });
-      x += cols[idx].w;
-    });
-    y += rowH;
-  }
-
-  // Blank spacer row + Totales row
-  y += rowH;
-  const grandTotal = totP + totPC + totF + totD;
-  const colX = (i) => pad + cols.slice(0, i).reduce((s, c) => s + c.w, 0);
-
-  drawCell(ctx, colX(1), y, cols[1].w, rowH, { fill: "#ffffff", stroke: "#000000", text: "Totales", font: "bold 15px Calibri, Arial, sans-serif", align: "left", paddingX: 8 });
-  drawCell(ctx, colX(2), y, cols[2].w, rowH, { fill: "#ffffff", stroke: "#000000", text: totP, font: "15px Calibri, Arial, sans-serif", align: "right", paddingX: 8 });
-  drawCell(ctx, colX(3), y, cols[3].w, rowH, { fill: "#ffffff", stroke: "#000000", text: totPC, font: "15px Calibri, Arial, sans-serif", align: "right", paddingX: 8 });
-  drawCell(ctx, colX(4), y, cols[4].w, rowH, { fill: "#ffffff", stroke: "#000000", text: totF, font: "15px Calibri, Arial, sans-serif", align: "right", paddingX: 8 });
-  drawCell(ctx, colX(5), y, cols[5].w, rowH, { fill: "#ffffff", stroke: "#000000", text: totD, font: "15px Calibri, Arial, sans-serif", align: "right", paddingX: 8 });
-
-  // Grand Total box under Desconectar
-  y += rowH;
-  drawCell(ctx, colX(5), y, cols[5].w, rowH, { fill: "#ffffff", stroke: "#000000", text: grandTotal, font: "bold 15px Calibri, Arial, sans-serif", align: "right", paddingX: 8 });
-
-  // Date box (bold bordered)
-  drawCell(ctx, colX(1), y + 4, cols[1].w + cols[2].w, rowH + 2, {
-    fill: "#ffffff",
-    stroke: "#000000",
-    lineWidth: 2,
-    text: formatLongSpanishDate(state.date),
-    font: "bold 15px Calibri, Arial, sans-serif",
-    align: "center",
-  });
-
-  // HCR block
-  y += rowH * 2;
-  drawCell(ctx, colX(1), y, cols[1].w, rowH, { fill: "#ffffff", stroke: "#000000", text: "HCR", font: "bold 15px Calibri, Arial, sans-serif", align: "left", paddingX: 8 });
-  drawCell(ctx, colX(2), y, cols[2].w, rowH, { fill: "#ffffff", stroke: "#000000", text: "Asistencia", font: "15px Calibri, Arial, sans-serif", align: "left", paddingX: 8 });
-  drawCell(ctx, colX(3), y, cols[3].w, rowH, { fill: "#ffffff", stroke: "#000000", text: "Retraso", font: "15px Calibri, Arial, sans-serif", align: "left", paddingX: 8 });
-  drawCell(ctx, colX(4), y, cols[4].w, rowH, { fill: "#ffffff", stroke: "#000000", text: "Falta", font: "15px Calibri, Arial, sans-serif", align: "left", paddingX: 8 });
-
-  y += rowH;
-  drawCell(ctx, colX(1), y, cols[1].w, rowH, { fill: "#ffffff", stroke: "#000000" });
-  drawCell(ctx, colX(2), y, cols[2].w, rowH, { fill: "#ffffff", stroke: "#000000", text: state.hcr.asistencia, font: "15px Calibri, Arial, sans-serif", align: "right", paddingX: 8 });
-  drawCell(ctx, colX(3), y, cols[3].w, rowH, { fill: "#ffffff", stroke: "#000000", text: state.hcr.retraso, font: "15px Calibri, Arial, sans-serif", align: "right", paddingX: 8 });
-  drawCell(ctx, colX(4), y, cols[4].w, rowH, { fill: "#ffffff", stroke: "#000000", text: state.hcr.falta, font: "15px Calibri, Arial, sans-serif", align: "right", paddingX: 8 });
 }
 
 // ----------------------------------------------------------------------------
@@ -1417,8 +1143,7 @@ function canvasToFile(canvas, filename) {
 function getCanvasMeta(key) {
   const stamp = `${state.date}_${state.shift}`;
   if (key === "map") return { canvas: document.getElementById("canvas-map"), name: `Mapa_L1_L4_${stamp}.png` };
-  if (key === "hxh") return { canvas: document.getElementById("canvas-hxh"), name: `HxH_Pruebas_${stamp}.png` };
-  return { canvas: document.getElementById("canvas-summary"), name: `Resumen_Lineas_${stamp}.png` };
+  return { canvas: document.getElementById("canvas-hxh"), name: `HxH_Pruebas_${stamp}.png` };
 }
 
 async function downloadImage(key) {
@@ -1548,8 +1273,8 @@ function handleParse(goToImages) {
   fb.hidden = false;
   fb.textContent =
     overflow.length > 0
-      ? `Listo: ${occupiedCount} unidades leídas (${placed} estaciones actualizadas, ${overflow.length} extra sumadas al Resumen).`
-      : `Listo: ${occupiedCount} unidades procesadas y acomodadas en Mapa L1–L4 + Resumen.`;
+      ? `Listo: ${occupiedCount} unidades leídas (${placed} estaciones actualizadas).`
+      : `Listo: ${occupiedCount} unidades procesadas y acomodadas en Mapa L1–L4.`;
 
   showDeltaBanner();
   showToast(`${occupiedCount} unidades actualizadas`);
@@ -1683,16 +1408,6 @@ function init() {
     renderMapCanvas(document.getElementById("canvas-map"));
   });
 
-  // HCR inputs
-  ["asistencia", "retraso", "falta"].forEach((k) => {
-    document.getElementById(`hcr-${k}`).addEventListener("input", (e) => {
-      state.hcr[k] = Math.max(0, parseInt(e.target.value || "0", 10));
-      saveState(true);
-      renderSummaryCanvas(document.getElementById("canvas-summary"));
-      renderHxHCanvas(document.getElementById("canvas-hxh"));
-    });
-  });
-
   // Map clear button
   document.getElementById("btn-map-clear").addEventListener("click", () => {
     state.stations = createEmptyStations();
@@ -1763,7 +1478,6 @@ function init() {
   });
 
   document.getElementById("btn-share-all").addEventListener("click", () => shareImages(["map", "hxh"]));
-  document.getElementById("btn-share-three").addEventListener("click", () => shareImages(["map", "hxh", "summary"]));
 
   document.querySelectorAll(".btn-share-one").forEach((b) => {
     b.addEventListener("click", () => shareImages([b.dataset.img]));

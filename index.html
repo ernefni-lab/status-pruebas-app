@@ -74,54 +74,11 @@
 
           <div class="action-stack">
             <button type="button" class="btn-primary" id="btn-parse-go">⚡ Procesar y generar imágenes</button>
-            <button type="button" class="btn-secondary" id="btn-parse-only">Solo actualizar Mapa y Resumen</button>
+            <button type="button" class="btn-secondary" id="btn-parse-only">Solo actualizar Mapa</button>
           </div>
 
           <div id="parse-feedback" class="feedback-box" hidden></div>
           <div id="delta-banner" class="delta-box" hidden></div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <h2>Resumen por Línea &amp; HCR</h2>
-            <span class="badge" id="total-units-badge">0 unidades</span>
-          </div>
-          <p class="helper-text">
-            Los modelos de L2, L3 y L4 se detectan automáticamente según los seriales pegados. Puedes ajustar cualquier campo manualmente.
-          </p>
-
-          <div class="table-wrapper" tabindex="0" role="region" aria-label="Resumen por línea">
-            <table class="data-table" id="summary-table">
-              <thead>
-                <tr>
-                  <th>Línea</th>
-                  <th>Modelo</th>
-                  <th>Pruebas</th>
-                  <th>Por con.</th>
-                  <th>Fallas</th>
-                  <th>Desc.</th>
-                  <th>Observaciones</th>
-                </tr>
-              </thead>
-              <tbody id="summary-tbody"></tbody>
-              <tfoot id="summary-tfoot"></tfoot>
-            </table>
-          </div>
-
-          <div class="hcr-grid">
-            <div class="hcr-field">
-              <label for="hcr-asistencia">HCR Asistencia</label>
-              <input type="number" id="hcr-asistencia" min="0" inputmode="numeric" value="10">
-            </div>
-            <div class="hcr-field">
-              <label for="hcr-retraso">Retraso</label>
-              <input type="number" id="hcr-retraso" min="0" inputmode="numeric" value="0">
-            </div>
-            <div class="hcr-field">
-              <label for="hcr-falta">Falta</label>
-              <input type="number" id="hcr-falta" min="0" inputmode="numeric" value="0">
-            </div>
-          </div>
         </div>
       </div>
     </section>
@@ -174,7 +131,6 @@
             <div class="kpi-pills">
               <span class="kpi-pill" id="kpi-rec">Rec: 0</span>
               <span class="kpi-pill" id="kpi-pass">Pass: 0</span>
-              <span class="kpi-pill kpi-yield" id="kpi-yield">Yield: 100%</span>
             </div>
           </div>
 
@@ -190,38 +146,15 @@
 
             <div class="comment-block">
               <label for="hour-comment">Comentarios (Fallas / TM)</label>
-              <input type="text" id="hour-comment" placeholder="Ej. Sin afectación en salidas">
+              <input type="text" id="hour-comment" placeholder="Ej. Sin afectación en salidas, 0 fallas">
               <div class="chip-row quick-comments">
-                <button type="button" class="btn-chip" data-comment="Sin afectación en salidas">Sin afectación</button>
-                <button type="button" class="btn-chip" data-comment="Sin unidades falladas">Sin falladas</button>
+                <button type="button" class="btn-chip" data-comment="Sin afectación en salidas, 0 fallas">Sin afectación, 0 fallas</button>
+                <button type="button" class="btn-chip" data-comment="Estaciones disponibles, Unidades corriendo pruebas">Estaciones disp. / corriendo</button>
                 <button type="button" class="btn-chip" data-comment="Se cubren comedores">Comedores</button>
                 <button type="button" class="btn-chip" data-comment="Fallas bajo validación">Bajo validación</button>
                 <button type="button" class="btn-chip" data-comment="En proceso de salidas">En salidas</button>
               </div>
             </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <h2>Plan del turno &amp; Fallas en Yield</h2>
-          </div>
-          <p class="helper-text">
-            Yield total = <code>Pass / (Pass + Qty. Fallas en YIELD)</code>. Ajusta aquí el Plan diario y las fallas acumuladas por modelo.
-          </p>
-          <div class="table-wrapper" tabindex="0" role="region" aria-label="Plan y fallas en Yield por modelo">
-            <table class="data-table" id="plan-yield-table">
-              <thead>
-                <tr>
-                  <th>Modelo</th>
-                  <th>Rec.</th>
-                  <th>Pass</th>
-                  <th>Plan</th>
-                  <th>Fallas Yield</th>
-                </tr>
-              </thead>
-              <tbody id="plan-yield-tbody"></tbody>
-            </table>
           </div>
         </div>
       </div>
@@ -242,8 +175,7 @@
             </label>
           </div>
           <div class="action-stack">
-            <button type="button" class="btn-primary" id="btn-share-all">📤 Compartir las 2 principales (Mapa + HxH)</button>
-            <button type="button" class="btn-secondary" id="btn-share-three">📤 Compartir las 3 imágenes (con Resumen)</button>
+            <button type="button" class="btn-primary" id="btn-share-all">📤 Compartir las 2 imágenes (Mapa + HxH)</button>
           </div>
           <p class="helper-text" id="share-support-note"></p>
         </div>
@@ -273,20 +205,6 @@
           </div>
           <div class="canvas-frame">
             <canvas id="canvas-hxh"></canvas>
-          </div>
-        </article>
-
-        <!-- Preview 3: Resumen + HCR -->
-        <article class="card preview-card">
-          <div class="card-head">
-            <h3>3. Resumen por Línea + HCR</h3>
-            <div class="chip-row">
-              <button type="button" class="btn-chip btn-share-one" data-img="summary">📤 Compartir</button>
-              <button type="button" class="btn-chip btn-dl-one" data-img="summary">⬇️ PNG</button>
-            </div>
-          </div>
-          <div class="canvas-frame">
-            <canvas id="canvas-summary"></canvas>
           </div>
         </article>
       </div>
