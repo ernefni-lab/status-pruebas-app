@@ -88,23 +88,37 @@
       <div class="panel-body">
         <div class="card">
           <div class="card-head">
-            <h2>Mapa de estaciones L1–L4</h2>
+            <h2>Mapa del área L1–L4</h2>
             <div class="chip-row">
               <button type="button" class="btn-chip" id="btn-map-clear">Vaciar todo</button>
             </div>
           </div>
+
+          <div class="view-switcher" role="group" aria-label="Tipo de vista del mapa">
+            <button type="button" class="view-btn active" data-map-view="2d">🗺️ Plano 2D</button>
+            <button type="button" class="view-btn" data-map-view="3d">🧊 Vista 3D</button>
+            <button type="button" class="view-btn" data-map-view="table">📋 Tabla</button>
+          </div>
+
           <p class="helper-text">
-            Toca cualquier celda para cambiar modelo, marcar <strong>Disponible</strong>, asignar <strong>Golden / Pilot</strong> o fijar la estación.
+            Toca cualquier estación/rack para corregir nuevos, cambiar modelo o marcar <strong>Disponible</strong>.
           </p>
 
           <div class="map-legend">
-            <span class="legend-item"><i class="swatch swatch-occ"></i>Ocupada</span>
+            <span class="legend-item"><i class="swatch swatch-occ"></i>En pruebas</span>
             <span class="legend-item"><i class="swatch swatch-free"></i>Disponible</span>
             <span class="legend-item"><i class="swatch swatch-fail"></i>Falla</span>
             <span class="legend-item"><i class="swatch swatch-disc"></i>Desconectar</span>
+            <span class="legend-item"><i class="swatch swatch-new"></i>Nuevo / Por con.</span>
           </div>
 
-          <div class="table-wrapper" tabindex="0" role="region" aria-label="Mapa interactivo de estaciones L1 a L4">
+          <!-- Vista Plano Físico 2D / 3D Isométrico -->
+          <div id="floor-plan-stage" class="floor-stage" tabindex="0" role="region" aria-label="Plano físico de estaciones L1 a L4">
+            <div id="floor-plan-canvas" class="floor-canvas mode-2d"></div>
+          </div>
+
+          <!-- Vista Tabla clásica -->
+          <div id="station-table-wrap" class="table-wrapper" tabindex="0" role="region" aria-label="Mapa tabular de estaciones L1 a L4" hidden>
             <table class="station-grid" id="station-grid">
               <thead>
                 <tr>

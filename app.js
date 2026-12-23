@@ -152,6 +152,7 @@ function createDefaultState() {
       keepPinned: true,
       pwtestRunning: true,
       mapDetails: false,
+      mapView: "2d",
     },
     stations: createEmptyStations(),
     summary: createEmptySummary(),
@@ -648,8 +649,152 @@ function renderAll() {
   document.getElementById("dlg-date").value = state.date;
 
   renderStationGrid();
+  renderFloorPlan();
+  applyMapView();
   renderHxH();
   renderAllCanvases();
+}
+
+function buildRackBayButton(lineId, stationNum, wide = false) {
+  const idx = stationNum - 1;
+  const slot = state.stations[lineId][idx];
+  const isFree = slot.model === "Disponible" || slot.status === "disponible";
+
+  let stateClass = "bay-free";
+  let stageBadge = "";
+  if (!isFree) {
+    if (slot.status === "falla") {
+      stateClass = "bay-fail";
+      stageBadge = "FALLA";
+    } else if (slot.status === "desconectar") {
+      stateClass = "bay-disc";
+      stageBadge = "DESC";
+    } else if (slot.status === "por_conectar") {
+      stateClass = "bay-new";
+      stageBadge = "NUEVO";
+    } else if (slot.status === "fija") {
+      stateClass = "bay-fija";
+      stageBadge = "FIJA";
+    } else {
+      stateClass = "bay-run";
+      const stMatch = (slot.note || "").match(/\b(FRM|FRT|RAT|RCT|RTT|SRT|RPT|PWTEST)\b/i);
+      stageBadge = stMatch ? stMatch[1].toUpperCase() : "RUN";
+    }
+  }
+
+  const shortSerial = slot.serial ? slot.serial.slice(-3) : "";
+  const timeMatch = (slot.note || "").match(/~?\d+:\d{2}/);
+  const subText = isFree
+    ? (slot.note === "Sin conexión" ? "Sin conexión" : "Libre")
+    : [shortSerial, timeMatch ? timeMatch[0] : (slot.note || "").slice(0, 14)].filter(Boolean).join(" · ");
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = `rack-bay ${stateClass}${wide ? " wide" : ""}`;
+  btn.title = `${lineId} E${stationNum}: ${slot.model}${slot.serial ? " · " + slot.serial : ""}${slot.note ? " · " + slot.note : ""}`;
+  btn.innerHTML = `
+    <span class="rack-bay-head">
+      <span class="rack-id">E${stationNum}</span>
+      ${stageBadge ? `<span class="rack-stage">${escapeHtml(stageBadge)}</span>` : ""}
+    </span>
+    <span class="rack-name">${escapeHtml(isFree ? "Disponible" : slot.model)}</span>
+    <span class="rack-sub">${escapeHtml(subText)}</span>
+  `;
+  btn.addEventListener("click", () => openStationDialog(lineId, idx));
+  return btn;
+}
+
+function renderFloorPlan() {
+  const container = document.getElementById("floor-plan-canvas");
+  if (!container) return;
+  container.innerHTML = "";
+
+  // LINEA 1: recta con bloques [E1], [E2,E3], [E4,E5], [E6,E7], [E8,E9]
+  const l1 = document.createElement("div");
+  l1.className = "floor-lane";
+  l1.innerHTML = `<div class="lane-title">Línea 1</div>`;
+  const l1Blocks = document.createElement("div");
+  l1Blocks.className = "lane-l1-blocks";
+
+  const l1Single = document.createElement("div");
+  l1Single.className = "l1-pair";
+  l1Single.appendChild(buildRackBayButton("L1", 1, true));
+  l1Blocks.appendChild(l1Single);
+
+  for (const [a, b] of [[2, 3], [4, 5], [6, 7], [8, 9]]) {
+    const pair = document.createElement("div");
+    pair.className = "l1-pair";
+    pair.appendChild(buildRackBayButton("L1", a, true));
+    pair.appendChild(buildRackBayButton("L1", b, true));
+    l1Blocks.appendChild(pair);
+  }
+  l1.appendChild(l1Blocks);
+  container.appendChild(l1);
+
+  // LINEA 2 y LINEA 3: 2 filas enfrentadas (pares izq: 2,4,6,8,10 | pasillo | impares der: 1,3,5,7,9,11)
+  for (const [lineId, label] of [["L2", "Línea 2"], ["L3", "Línea 3"]]) {
+    const lane = document.createElement("div");
+    lane.className = "floor-lane";
+    lane.innerHTML = `<div class="lane-title">${label}</div>`;
+
+    const dual = document.createElement("div");
+    dual.className = "lane-dual";
+
+    const colEven = document.createElement("div");
+    colEven.className = "lane-col";
+    for (const num of [2, 4, 6, 8, 10]) {
+      colEven.appendChild(buildRackBayButton(lineId, num, false));
+    }
+
+    const aisle = document.createElement("div");
+    aisle.className = "lane-aisle";
+    aisle.setAttribute("aria-hidden", "true");
+
+    const colOdd = document.createElement("div");
+    colOdd.className = "lane-col";
+    for (const num of [1, 3, 5, 7, 9, 11]) {
+      colOdd.appendChild(buildRackBayButton(lineId, num, false));
+    }
+
+    dual.appendChild(colEven);
+    dual.appendChild(aisle);
+    dual.appendChild(colOdd);
+    lane.appendChild(dual);
+    container.appendChild(lane);
+  }
+
+  // LINEA 4: 4 estaciones rectas (E1..E4)
+  const l4 = document.createElement("div");
+  l4.className = "floor-lane";
+  l4.innerHTML = `<div class="lane-title">Línea 4</div>`;
+  const l4List = document.createElement("div");
+  l4List.className = "lane-straight";
+  for (const num of [1, 2, 3, 4]) {
+    l4List.appendChild(buildRackBayButton("L4", num, true));
+  }
+  l4.appendChild(l4List);
+  container.appendChild(l4);
+}
+
+function applyMapView() {
+  const mode = state.options.mapView || "2d";
+  const stage = document.getElementById("floor-plan-stage");
+  const canvas = document.getElementById("floor-plan-canvas");
+  const tableWrap = document.getElementById("station-table-wrap");
+
+  document.querySelectorAll(".view-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mapView === mode);
+  });
+
+  if (mode === "table") {
+    stage.hidden = true;
+    tableWrap.hidden = false;
+  } else {
+    stage.hidden = false;
+    tableWrap.hidden = true;
+    canvas.classList.toggle("mode-3d", mode === "3d");
+    canvas.classList.toggle("mode-2d", mode !== "3d");
+  }
 }
 
 function renderStationGrid() {
@@ -1517,8 +1662,76 @@ function init() {
     showToast("Todo reiniciado");
   });
 
+  // Map view switcher (2D / 3D / Tabla)
+  document.querySelectorAll(".view-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.options.mapView = btn.dataset.mapView;
+      saveState();
+      applyMapView();
+    });
+  });
+
   renderAll();
   tryLoadFromServer();
+  checkQrHashPayload();
 }
+
+function base64UrlToUint8Array(b64u) {
+  const pad = "=".repeat((4 - (b64u.length % 4)) % 4);
+  const b64 = (b64u + pad).replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function decodeQrTextFromHash(hashStr) {
+  if (!hashStr) return null;
+  if (hashStr.startsWith("#t=")) {
+    const bytes = base64UrlToUint8Array(hashStr.slice(3));
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+  if (hashStr.startsWith("#d=")) {
+    const bytes = base64UrlToUint8Array(hashStr.slice(3));
+    if (typeof DecompressionStream !== "undefined") {
+      for (const fmt of ["deflate", "deflate-raw"]) {
+        try {
+          const ds = new DecompressionStream(fmt);
+          const stream = new Blob([bytes]).stream().pipeThrough(ds);
+          return await new Response(stream).text();
+        } catch {
+          // Try next format
+        }
+      }
+    }
+  }
+  return null;
+}
+
+async function checkQrHashPayload() {
+  const hash = location.hash || "";
+  if (!hash.startsWith("#d=") && !hash.startsWith("#t=")) return;
+  try {
+    const text = await decodeQrTextFromHash(hash);
+    if (!text) return;
+    document.getElementById("wa-input").value = text;
+    state.rawText = text;
+    const entries = parseWhatsAppStatus(text, state.options);
+    if (entries.length > 0) {
+      applyParsedEntries(entries);
+      const occupiedCount = entries.filter((e) => e.status !== "disponible").length;
+      saveState(true);
+      renderAll();
+      showDeltaBanner();
+      selectTab("tab-mapa");
+      showToast(`📱 QR cargado: ${occupiedCount} unidades (corrige nuevos si falta)`);
+    }
+    history.replaceState(null, "", location.pathname + location.search);
+  } catch {
+    showToast("No se pudo leer el QR");
+  }
+}
+
+window.addEventListener("hashchange", checkQrHashPayload);
 
 document.addEventListener("DOMContentLoaded", init);
