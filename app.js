@@ -731,7 +731,7 @@ function renderFloorPlan() {
   l1.appendChild(l1Blocks);
   container.appendChild(l1);
 
-  // LINEA 2 y LINEA 3: 2 filas enfrentadas (pares izq: 2,4,6,8,10 | pasillo | impares der: 1,3,5,7,9,11)
+  // LINEA 2 y LINEA 3: 2 filas enfrentadas (E1 sola arriba; E2↔E3, E4↔E5, E6↔E7, E8↔E9, E10↔E11)
   for (const [lineId, label] of [["L2", "Línea 2"], ["L3", "Línea 3"]]) {
     const lane = document.createElement("div");
     lane.className = "floor-lane";
@@ -740,25 +740,40 @@ function renderFloorPlan() {
     const dual = document.createElement("div");
     dual.className = "lane-dual";
 
-    const colEven = document.createElement("div");
-    colEven.className = "lane-col";
-    for (const num of [2, 4, 6, 8, 10]) {
-      colEven.appendChild(buildRackBayButton(lineId, num, false));
-    }
-
     const aisle = document.createElement("div");
     aisle.className = "lane-aisle";
     aisle.setAttribute("aria-hidden", "true");
-
-    const colOdd = document.createElement("div");
-    colOdd.className = "lane-col";
-    for (const num of [1, 3, 5, 7, 9, 11]) {
-      colOdd.appendChild(buildRackBayButton(lineId, num, false));
-    }
-
-    dual.appendChild(colEven);
     dual.appendChild(aisle);
-    dual.appendChild(colOdd);
+
+    const rowPairs = [
+      [null, 1],
+      [2, 3],
+      [4, 5],
+      [6, 7],
+      [8, 9],
+      [10, 11],
+    ];
+    rowPairs.forEach(([leftNum, rightNum], rIdx) => {
+      const rowPos = rIdx + 1;
+      if (leftNum !== null) {
+        const leftBtn = buildRackBayButton(lineId, leftNum, false);
+        leftBtn.style.gridColumn = "1";
+        leftBtn.style.gridRow = String(rowPos);
+        dual.appendChild(leftBtn);
+      } else {
+        const sp = document.createElement("div");
+        sp.className = "bay-spacer";
+        sp.style.gridColumn = "1";
+        sp.style.gridRow = String(rowPos);
+        sp.setAttribute("aria-hidden", "true");
+        dual.appendChild(sp);
+      }
+      const rightBtn = buildRackBayButton(lineId, rightNum, false);
+      rightBtn.style.gridColumn = "3";
+      rightBtn.style.gridRow = String(rowPos);
+      dual.appendChild(rightBtn);
+    });
+
     lane.appendChild(dual);
     container.appendChild(lane);
   }

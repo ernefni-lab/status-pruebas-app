@@ -582,18 +582,14 @@ textarea {
 .lane-dual {
   display: grid;
   grid-template-columns: 1fr 16px 1fr;
-  gap: 0.35rem;
-  align-items: start;
-}
-
-.lane-col {
-  display: flex;
-  flex-direction: column;
-  gap: 0.42rem;
+  grid-auto-rows: 1fr;
+  gap: 0.42rem 0.35rem;
+  align-items: stretch;
 }
 
 .lane-aisle {
-  align-self: stretch;
+  grid-column: 2;
+  grid-row: 1 / span 6;
   border-inline: 1px dashed rgb(148 163 184 / 0.45);
   border-radius: 4px;
   background: repeating-linear-gradient(
@@ -628,6 +624,13 @@ textarea {
 
 .rack-bay.wide {
   min-inline-size: 132px;
+}
+
+.bay-spacer {
+  min-inline-size: 88px;
+  min-block-size: 50px;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .rack-bay.bay-free {
